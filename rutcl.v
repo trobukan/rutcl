@@ -97,6 +97,27 @@ pub fn is_valid(input string) bool {
 	return r.number > 0
 }
 
+// Solo admite las tres representaciones canónicas, con K o k como verificador.
+pub fn parse_strict(input string) !Rut {
+	if input.len < 2 || input.len > 12 || input[0] == `0` {
+		return InvalidFormatError{}
+	}
+	normalized := input.to_upper()
+	body := normalized[..normalized.len - 1]
+	digits := clean(body)
+	if digits.len == 0 || digits.len > max_digits {
+		return InvalidFormatError{}
+	}
+	dv := normalized[normalized.len - 1]
+	if !dv.is_digit() && dv != `K` {
+		return InvalidFormatError{}
+	}
+	if body != digits && body != '${digits}-' && body != '${add_dots(digits)}-' {
+		return InvalidFormatError{}
+	}
+	return parse(normalized)
+}
+
 pub fn from_number(number int) !Rut {
 	if number < 1 || number > 99_999_999 {
 		return InvalidFormatError{}
@@ -142,16 +163,29 @@ pub fn (r Rut) format(opts FormatOptions) string {
 }
 
 pub fn (r Rut) mask() string {
+	return r.mask_with(visible_digits: 3, show_dv: true)
+}
+
+@[params]
+pub struct MaskOptions {
+pub:
+	visible_digits int
+	show_dv        bool
+}
+
+// Sin opciones, oculta todas las cifras y el dígito verificador.
+pub fn (r Rut) mask_with(opts MaskOptions) string {
 	s := r.number.str()
 	mut sb := strings.new_builder(s.len)
 	for i, c in s {
-		if s.len - i <= 3 {
+		if s.len - i <= opts.visible_digits {
 			sb.write_u8(c)
 		} else {
 			sb.write_string('*')
 		}
 	}
-	return '${add_dots(sb.str())}-${r.dv.ascii_str()}'
+	dv := if opts.show_dv { r.dv.ascii_str() } else { '*' }
+	return '${add_dots(sb.str())}-${dv}'
 }
 
 pub fn (r Rut) is_company() bool {

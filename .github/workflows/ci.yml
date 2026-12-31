@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar V 0.5.2
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/vlang/v/releases/download/0.5.2/v_linux.zip -o v.zip
+          echo '86caf9e70c3342d48ef19eb4f6c47b709f18c90ae86255520d5c29df6b482e23  v.zip' | sha256sum -c -
+          unzip -q v.zip
+          echo "$RUNNER_TEMP/v" >> "$GITHUB_PATH"
+      - run: v fmt -verify rutcl.v rutcl_test.v
+      - run: v test .
+      - name: Ejecutar ejemplos del README con el código de la PR
+        run: |
+          export VMODULES="$RUNNER_TEMP/modules"
+          mkdir -p "$VMODULES/rutcl"
+          cp rutcl.v v.mod "$VMODULES/rutcl/"
+          awk '/^```v$/ {n++; active=1; next} /^```$/ {active=0} active {print > ("example" n ".v")}' README.md
+          mv example*.v "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP"
+          v run example1.v > actual.txt
+          v run example2.v >> actual.txt
+          printf '%s\n' true false 12.345.678-5 12345678-5 '**.***.678-5' '**.***.***-*' '**.***.***-5' '**.***.*78-*' '**.***.678-5' | diff -u - actual.txt

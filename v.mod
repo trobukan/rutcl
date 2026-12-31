@@ -1,7 +1,7 @@
 Module {
 	name: 'rutcl'
-	description: 'Validación, formateo y generación de RUT chileno.'
-	version: '0.0.0'
+	description: 'Validate, format and mask Chilean RUTs and generate test data.'
+	version: '0.2.0'
 	license: 'MIT'
 	dependencies: []
 }
