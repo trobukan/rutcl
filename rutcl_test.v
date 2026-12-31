@@ -203,3 +203,45 @@ fn test_random() {
 		assert c.is_company()
 	}
 }
+
+fn test_strict_formats() {
+	for input in ['12.345.678-5', '12345678-5', '123456785', '6-k', '6K', '14-0', '24.965.387-k',
+		'1.234-3', '99.999.999-9'] {
+		r := parse_strict(input) or { panic(input) }
+		assert r == parse(input)!
+	}
+	for input in ['', '0-0', '123456785-', '12..345.678--5', '12.345.6785', '12.345678-5', ' 6-k',
+		'12 345 678-5', '012345678-5', '1K-9', '1-X', '-9', '100000000-9'] {
+		parse_strict(input) or {
+			assert err is InvalidFormatError, input
+			continue
+		}
+		assert false, input
+	}
+	parse_strict('12.345.678-4') or {
+		assert err is InvalidDvError
+		return
+	}
+	assert false
+}
+
+fn test_strict_does_not_change_flexible_parsing() {
+	for input in ['12..345.678--5', '123456785-', ' 12.345.678 - 5 ', '012345678-5'] {
+		assert is_valid(input)
+	}
+}
+
+fn test_mask_with_options() {
+	r := parse('123456785')!
+	assert r.mask_with() == '**.***.***-*'
+	assert r.mask_with(show_dv: true) == '**.***.***-5'
+	assert r.mask_with(visible_digits: 2) == '**.***.*78-*'
+	assert r.mask_with(visible_digits: 3, show_dv: true) == r.mask()
+	assert r.mask_with(visible_digits: -1) == '**.***.***-*'
+	short := parse('14-0')!
+	assert short.mask_with() == '**-*'
+	assert short.mask_with(visible_digits: 1) == '*4-*'
+	k := parse('6-k')!
+	assert k.mask_with() == '*-*'
+	assert k.mask_with(show_dv: true) == '*-K'
+}
